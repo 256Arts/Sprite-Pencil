@@ -10,6 +10,7 @@ import AdmobSwiftUI
 struct EditorView: View {
 
     let document: SpriteImageDocument
+    @Bindable var appCoordinator: AppCoordinator
 
     @Environment(\.undoManager) private var undoManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -53,6 +54,7 @@ struct EditorView: View {
     @State private var isExportPresented = false
     @State private var isSettingsPresented = false
     @State private var showingPaletteChooser = false
+    @State private var isHelpPresented = false
     @State private var isPermanentEditWarningPresented = false
 
     // Tracing reference shown behind the sprite's transparent pixels.
@@ -89,8 +91,9 @@ struct EditorView: View {
         !autosaveEnabled && hasUnsavedChanges
     }
 
-    init(document: SpriteImageDocument) {
+    init(document: SpriteImageDocument, appCoordinator: AppCoordinator) {
         self.document = document
+        self.appCoordinator = appCoordinator
     }
 
     var body: some View {
@@ -386,6 +389,29 @@ struct EditorView: View {
             } message: {
                 Text("The two Autosave modes keep separate undo histories, so the edits you've made so far won't be undoable afterwards. Your drawing itself is unchanged.")
             }
+        }
+        .sheet(isPresented: $isHelpPresented) {
+            NavigationStack {
+                HelpView()
+            }
+        }
+        // An App Store in-app event universal link. Visiting it never mutates the
+        // document — it only decides which existing screen, if any, to open.
+        .alert("Event Intro", isPresented: $appCoordinator.showingAppStoreEvent) {
+            Button("OK", role: .close) {
+                switch appCoordinator.eventDestination {
+                case .settings:
+                    isSettingsPresented = true
+                case .palettes:
+                    showingPaletteChooser = true
+                case .help:
+                    isHelpPresented = true
+                case nil:
+                    break
+                }
+            }
+        } message: {
+            eventIntroMessage(title: appCoordinator.eventTitle)
         }
         #if os(visionOS)
         // visionOS has no inspector, so the palettes take a trailing column
@@ -724,7 +750,7 @@ private struct HoverReadout: View {
 }
 
 #Preview {
-    EditorView(document: SpriteImageDocument(size: .defaultSize))
+    EditorView(document: SpriteImageDocument(size: .defaultSize), appCoordinator: AppCoordinator())
 }
 
 /// Mac Catalyst gives each item of a `ToolbarItemGroup` its own glass capsule. A

@@ -9,6 +9,7 @@ import SwiftUI
 struct ScreenshotApp: App {
 
     @State private var document = ScreenshotMode.makeDocument()
+    @State private var appCoordinator = AppCoordinator()
 
     init() {
         ScreenshotMode.prepare()
@@ -17,7 +18,7 @@ struct ScreenshotApp: App {
     var body: some Scene {
         WindowGroup {
             NavigationStack {
-                EditorView(document: document)
+                EditorView(document: document, appCoordinator: appCoordinator)
                     .navigationTitle(ScreenshotMode.documentName)
             }
             .screenshotModeStatus()

@@ -65,6 +65,8 @@ A palette image encodes one color per pixel. Lospec palettes are imported via th
 
 `iOS/SpritePencilApp.swift` defines the `@main` `App`, two `DocumentGroup` scenes (one with a launch/template-picker scene for non-macOS, one plain), and `AppCoordinator`, which handles incoming URLs and `NSUserActivity`: custom `spritepencil://` schemes, App Store events, app-group sprite imports, and Lospec palette imports.
 
+**App Store in-app events** open the universal link `https://www.256arts.com/spritepencil/appstoreevent`, with two optional query items: `title` (plain display text shown verbatim, not a localization key) and `destination` (one of the allowlisted screen ids below). Parsed by `AppStoreEventLink` (`iOS/Models/AppStoreEventLink.swift`, covered by `SpritePencilTests/AppStoreEventLinkTests.swift`) and consumed in `AppCoordinator.handleIncoming`, which shows the existing "Event Intro" alert — with `title` reused above the generic intro text when present — and opens the destination on "OK" in either the document launch scene or the active editor, without creating a document. A bare link, an unknown `destination`, or any other URL falls back to the generic intro with no routing; visiting the link never mutates data. Scheduler-facing destination ids: `settings`, `palettes`, `help`. Example: `https://www.256arts.com/spritepencil/appstoreevent?title=New%20Tools&destination=palettes`.
+
 ### Shared code
 
 `Shared/` holds code compiled into multiple targets — notably `Shared/Editor/PaletteCollectionView.swift` (the SwiftUI palette grid + its `PaletteCollectionController`), used by both the main app's inspector and the Messages extension.

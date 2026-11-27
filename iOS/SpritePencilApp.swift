@@ -8,13 +8,23 @@ final class AppCoordinator: NSObject {
 
     var importingPaletteFromLospec: Palette? = nil
     var showingAppStoreEvent = false
+    var eventTitle: String?
+    var eventDestination: AppStoreEventLink.Destination?
 
     /// Single entry point for every incoming URL — custom schemes and
     /// universal links (via `handleBrowsingWeb`) alike.
     func handleIncoming(url: URL) {
         if url.isFileURL {
             // No-op for file URLs in this refactor. Previously would present the document.
+        } else if let link = AppStoreEventLink(url: url) {
+            eventTitle = link.title
+            eventDestination = link.destination
+            showingAppStoreEvent = true
         } else if url.path().contains("spritepencil/appstoreevent") {
+            // Any other appstoreevent-ish URL (e.g. not the real https domain/path) keeps
+            // the pre-existing generic-intro-only behavior rather than routing anywhere.
+            eventTitle = nil
+            eventDestination = nil
             showingAppStoreEvent = true
         } else if url.path().contains("spritepencil/importfromapp") {
             importSpriteFromAppGroup()
@@ -128,6 +138,7 @@ struct SpritePencilApp: App {
 
     @State var documentCreationContinuation: CheckedContinuation<SpriteSize, any Error>?
     @State var isTemplatePickerPresented = false
+    @State private var launchDestination: AppStoreEventLink.Destination?
     @State var appCoordinator = AppCoordinator()
 
     var body: some Scene {
@@ -139,9 +150,20 @@ struct SpritePencilApp: App {
             // picker via the continuation this sheet resumes.
             NewDocumentButton("New Sprite", contentType: .png, source: .newSprite)
                 .alert("Event Intro", isPresented: $appCoordinator.showingAppStoreEvent) {
-                    Button("OK", role: .close) { }
+                    Button("OK", role: .close) { launchDestination = appCoordinator.eventDestination }
                 } message: {
-                    Text("Now let's celebrate by opening a new sprite and using the new tools!")
+                    eventIntroMessage(title: appCoordinator.eventTitle)
+                }
+                .sheet(item: $launchDestination) { destination in
+                    NavigationStack {
+                        switch destination {
+                        case .settings: SettingsView()
+                        case .help: HelpView()
+                        case .palettes:
+                            // The picker persists a user's explicit selection itself; no editor to update here.
+                            PalettePickerView(selectedPaletteName: UserDefaults.standard.string(forKey: UserDefaults.Key.colorPalette) ?? "") { _ in }
+                        }
+                    }
                 }
                 // `onDismiss` catches the swipe-down that skips the picker's own
                 // buttons; without it the continuation leaks and creation hangs.
@@ -176,12 +198,9 @@ struct SpritePencilApp: App {
         #endif
 
         DocumentGroup(editor: { (document: SpriteImageDocument) in
-            EditorView(document: document)
-                .alert("Event Intro", isPresented: $appCoordinator.showingAppStoreEvent) {
-                    Button("OK", role: .close) { }
-                } message: {
-                    Text("Now let's celebrate by opening a new sprite and using the new tools!")
-                }
+            // The event alert itself (and its optional `destination` routing) lives inside
+            // `EditorView`, which owns the Settings/Palettes/Help sheets it can route into.
+            EditorView(document: document, appCoordinator: appCoordinator)
                 .sheet(item: $appCoordinator.importingPaletteFromLospec) { palette in
                     NavigationStack {
                         AddPaletteView(palette: palette, fromLospec: true)
@@ -219,6 +238,18 @@ struct SpritePencilApp: App {
         }
     }
 
+}
+
+/// The "Event Intro" alert's message, shared by the launch scene and the editor. `title` is the App
+/// Store event link's own plain text, so when present it's shown verbatim above the generic intro —
+/// never looked up as a localization key the way that generic intro is.
+@ViewBuilder
+func eventIntroMessage(title: String?) -> some View {
+    if let title {
+        Text(title) + Text("\n\n") + Text("Now let's celebrate by opening a new sprite and using the new tools!")
+    } else {
+        Text("Now let's celebrate by opening a new sprite and using the new tools!")
+    }
 }
 
 extension DocumentCreationSource {
