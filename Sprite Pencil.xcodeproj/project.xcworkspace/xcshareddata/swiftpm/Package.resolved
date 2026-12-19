@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/256Arts/SpritePencilKit",
       "state" : {
-        "revision" : "20afae8b30046557db3850ec26daccd633222b70",
-        "version" : "2.6.0"
+        "revision" : "8f7fd8126378be27ddf91dbf2b18bf3cf0246798",
+        "version" : "2.6.1"
       }
     },
     {

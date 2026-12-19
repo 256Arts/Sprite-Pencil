@@ -103,6 +103,39 @@ struct SpriteImageDocumentTests {
         #expect(SpriteImageDocument(size: .defaultSize).isNewDocument)
     }
 
+    /// System shortcuts go straight to the manager. The editor needs a drawing
+    /// change on each replay or the writer will save the image from before it.
+    @MainActor
+    @Test func savedPixelsFollowSystemUndoAndRedo() async throws {
+        let document = SpriteImageDocument(size: SpriteSize(width: 1, height: 1))
+        let controller = DocumentController()
+        let manager = UndoManager()
+        controller.undoManager = manager
+        let image = try #require(UIImage(data: document.data))
+        controller.loadContext(try #require(CGContext.spriteDrawingContext(from: image)))
+        let subscription = controller.onEvent { event in
+            if case .drawingDidChange = event {
+                document.currentImage = controller.context.makeImage()
+            }
+        }
+        defer { subscription.cancel() }
+
+        func savedPixel() async throws -> [UInt8] {
+            let snapshot = try await document.snapshot(contentType: .png)
+            let png = try SpriteImageDocument.pngData(from: snapshot.image)
+            let decoded = try #require(UIImage(data: png)?.cgImage)
+            return try #require(readRGBA(from: decoded))
+        }
+
+        controller.toolColorComponents = ColorComponents(red: 255, green: 0, blue: 0, opacity: 255)
+        controller.fill(at: PixelPoint(x: 0, y: 0))
+        #expect(try await savedPixel() == [255, 0, 0, 255])
+        manager.undo()
+        #expect(try await savedPixel() == [0, 0, 0, 0])
+        manager.redo()
+        #expect(try await savedPixel() == [255, 0, 0, 255])
+    }
+
     /// The manual save used when autosaving is off refuses a document with no
     /// file rather than inventing a location — it must not fail silently, or
     /// the drawing would be lost with no autosave to fall back on.
